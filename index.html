@@ -88,6 +88,67 @@ button.secondary{background:#303a4b;color:white}
 #phone{display:none;position:absolute;right:20px;bottom:20px;width:240px;background:#161c28;border:2px solid #657084;border-radius:20px;padding:18px;pointer-events:auto}
 #phone button{width:100%;margin-top:8px}
 @media(max-width:650px){.editorgrid{grid-template-columns:1fr}.preview{min-height:240px}.controls{grid-template-columns:1fr 1fr}#stats{width:165px;font-size:11px}#mission{top:155px;max-width:180px}}
+#studioApp{
+ display:none;
+ position:absolute;
+ inset:0;
+ z-index:20;
+ background:rgba(5,8,14,.94);
+ align-items:center;
+ justify-content:center;
+ padding:15px;
+}
+.studioWindow{
+ width:min(750px,95vw);
+ max-height:90vh;
+ overflow:auto;
+ background:#171e2b;
+ border:1px solid #c59b54;
+ border-radius:15px;
+ padding:20px;
+}
+.studioTop{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ border-bottom:1px solid #ffffff30;
+ padding-bottom:12px;
+}
+.studioTabs{
+ display:flex;
+ flex-wrap:wrap;
+ gap:8px;
+ margin:18px 0;
+}
+.studioWindow button,.studioWindow select{
+ background:#293448;
+ color:white;
+ border:1px solid #c59b54;
+ border-radius:7px;
+ padding:10px;
+ cursor:pointer;
+}
+.studioPage{display:none}
+#studioBeat{display:block}
+.studioWindow input,.studioWindow textarea{
+ width:100%;
+ margin:10px 0;
+}
+.studioWindow textarea{
+ min-height:100px;
+ background:#0d1420;
+ color:white;
+ padding:12px;
+ border:1px solid #596579;
+ border-radius:8px;
+}
+#rhythmLane{
+ padding:30px 10px;
+ text-align:center;
+ background:#0c1421;
+ font-size:25px;
+ border-radius:10px;
+}
 </style>
 </head>
 <body>
@@ -140,7 +201,68 @@ button.secondary{background:#303a4b;color:white}
  <button onclick="showToast('Twoje konto bankowe: '+bank+' zł')">BANK</button>
  <button class="secondary" onclick="togglePhone()">ZAMKNIJ</button>
 </div>
-<div id="toast"></div>
+<div id="studioApp">
+ <div class="studioWindow">
+  <div class="studioTop">
+   <b>PR STUDIO – WORKSTATION</b>
+   <button onclick="closeStudio()">✕</button>
+  </div>
+
+  <h2>MOJE STUDIO</h2>
+  <p>Stwórz kawałek i rozpocznij nagrywanie.</p>
+
+  <div class="studioTabs">
+   <button onclick="studioTab('beat')">🎹 BEAT MAKER</button>
+   <button onclick="studioTab('vocal')">🎤 VOCAL REC</button>
+   <button onclick="studioTab('mix')">🎚 MIXING</button>
+  </div>
+
+  <div id="studioBeat" class="studioPage">
+   <h3>WYBIERZ PODKŁAD</h3>
+   <select id="beatType">
+    <option value="trap">Trap 808</option>
+    <option value="drill">UK Drill</option>
+    <option value="boom">Boom Bap</option>
+    <option value="melodic">Melodic Trap</option>
+   </select>
+   <label>TEMPO: <span id="bpmValue">140</span> BPM</label>
+   <input id="bpm" type="range" min="70" max="180" value="140">
+   <button onclick="makeBeat()">UTWÓRZ BIT</button>
+   <p id="beatStatus">Nie utworzono jeszcze bitu.</p>
+  </div>
+
+  <div id="studioVocal" class="studioPage">
+   <h3>TWÓJ TEKST</h3>
+   <textarea id="rapLyrics" maxlength="500"
+    placeholder="Wpisz tutaj swoją zwrotkę..."></textarea>
+   <label>POZIOM TRUDNOŚCI</label>
+   <select id="vocalDifficulty">
+    <option value="easy">Łatwy</option>
+    <option value="normal" selected>Normalny</option>
+    <option value="hard">Trudny</option>
+   </select>
+   <button onclick="startVocal()">ROZPOCZNIJ NAGRANIE</button>
+   <div id="vocalGame" style="display:none">
+    <h3 id="vocalTimer">15</h3>
+    <div id="rhythmLane">A　S　D　F</div>
+    <p>SPACE – przytrzymaj dla długiej nuty</p>
+    <p id="vocalScore">Wynik: 0</p>
+   </div>
+  </div>
+
+  <div id="studioMix" class="studioPage">
+   <h3>MIX TWOJEGO UTWORU</h3>
+   <label>Autotune</label>
+   <input id="autotune" type="range" min="0" max="100" value="50">
+   <label>Reverb</label>
+   <input id="reverb" type="range" min="0" max="100" value="30">
+   <label>Głośność</label>
+   <input id="volume" type="range" min="0" max="100" value="75">
+   <button onclick="finishSong()">ZAPISZ UTWÓR</button>
+  </div>
+ </div>
+</div>
+ <div id="toast"></div>
 <div id="overlay">
  <div id="editor">
   <h1>POLISH RAP SIMULATOR</h1>
@@ -475,6 +597,121 @@ function updateStudioGPS(){
   arrow.style.transform="rotate("+direction+"rad)";
  }
 }
+let currentStudioTab="beat";
+let beatReady=false;
+let vocalActive=false;
+let vocalPoints=0;
+let vocalTime=15;
+let vocalInterval=null;
+let spaceStart=0;
+
+function studioTab(tab){
+ currentStudioTab=tab;
+ document.querySelectorAll(".studioPage").forEach(p=>p.style.display="none");
+ document.getElementById("studio"+tab.charAt(0).toUpperCase()+tab.slice(1)).style.display="block";
+}
+
+function openStudio(){
+ document.getElementById("studioApp").style.display="flex";
+}
+
+function closeStudio(){
+ document.getElementById("studioApp").style.display="none";
+ vocalActive=false;
+ clearInterval(vocalInterval);
+}
+
+function makeBeat(){
+ beatReady=true;
+ document.getElementById("beatStatus").textContent=
+ "Bit gotowy! Tempo: "+document.getElementById("bpm").value+" BPM.";
+}
+
+function startVocal(){
+ if(!beatReady){
+  showToast("Najpierw utwórz bit!");
+  return;
+ }
+ if(!document.getElementById("rapLyrics").value.trim()){
+  showToast("Najpierw wpisz tekst!");
+  return;
+ }
+ vocalPoints=0;
+ vocalTime=15;
+ vocalActive=true;
+ document.getElementById("vocalGame").style.display="block";
+ document.getElementById("vocalTimer").textContent=vocalTime;
+ document.getElementById("vocalScore").textContent="Wynik: 0";
+ clearInterval(vocalInterval);
+ vocalInterval=setInterval(()=>{
+  vocalTime--;
+  document.getElementById("vocalTimer").textContent=vocalTime;
+  if(vocalTime<=0){
+   vocalActive=false;
+   clearInterval(vocalInterval);
+   showToast("Nagranie zakończone! Wynik: "+vocalPoints);
+  }
+ },1000);
+}
+
+
+function finishSong(){
+ if(!beatReady){
+  showToast("Najpierw utwórz bit!");
+  return;
+ }
+
+ if(vocalPoints<1){
+  showToast("Najpierw nagraj wokal!");
+  return;
+ }
+
+ const lyrics=document.getElementById("rapLyrics").value.trim();
+ const bpm=Number(document.getElementById("bpm").value);
+ const autotune=Number(document.getElementById("autotune").value);
+ const reverb=Number(document.getElementById("reverb").value);
+ const volume=Number(document.getElementById("volume").value);
+
+ let quality=45;
+ quality+=Math.min(25,Math.floor(vocalPoints/2));
+ quality+=Math.min(10,Math.floor(lyrics.length/20));
+ quality+=Math.max(0,10-Math.abs(bpm-140)/5);
+ quality+=Math.max(0,10-Math.abs(autotune-60)/10);
+ quality+=Math.max(0,5-Math.abs(reverb-35)/15);
+ quality+=Math.max(0,5-Math.abs(volume-75)/15);
+
+ quality=Math.max(0,Math.min(100,Math.round(quality)));
+
+ let reward=0;
+ let reaction="";
+
+ if(quality<40){
+  reward=-100;
+  reaction="Słaby numer. Fani mocno krytykują kawałek.";
+ }else if(quality<60){
+  reward=-20;
+  reaction="Mieszane opinie. Nie wszystkim podoba się debiut.";
+ }else if(quality<75){
+  reward=80;
+  reaction="Całkiem niezły numer! Zaczynają Cię zauważać.";
+ }else if(quality<90){
+  reward=200;
+  reaction="Mocny kawałek! Fani dają propsy.";
+ }else{
+  reward=500;
+  reaction="VIRAL! Numer robi ogromne zamieszanie!";
+ }
+
+ cash+=Math.max(0,100+reward);
+ fans=Math.max(0,fans+reward*2);
+
+ updateHUD();
+ save();
+ closeStudio();
+
+ showToast("Jakość utworu: "+quality+"%. "+reaction);
+}
+
  function nearestPlace(){
  let best=null,dist=999;
  for(const p of places){
@@ -486,16 +723,10 @@ function updateStudioGPS(){
 function interact(){
  const p=nearestPlace();
  if(!p){showToast("Podejdź bliżej do miejsca, z którym chcesz wejść w interakcję.");return}
- if(p.type==="studio"){
-  if(mission===0){
-   mission=1;cash+=150;fans+=30;
-   setMission("Pierwszy kawałek gotowy! Odwiedź klub.");
-   showToast("Nagrałeś pierwszy numer! +150 zł, +30 fanów");
-  }else{
-   if(cash>=100){cash-=100;fans+=100;showToast("Nagrałeś nowy kawałek. +100 fanów.");}
-   else showToast("Sesja kosztuje 100 zł.");
-  }
- }
+if(p.type==="studio"){
+ openStudio();
+ return;
+}
  if(p.type==="shop"){
   if(cash>=150){cash-=150;showToast("Kupujesz nowy zestaw ubrań. Zmień wygląd klawiszem C.");}
   else showToast("Brakuje pieniędzy. Zestaw kosztuje 150 zł.");
