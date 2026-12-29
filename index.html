@@ -1,0 +1,659 @@
+
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>POLISH RAP SIMULATOR 3D</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#10131a;font-family:Arial,sans-serif;color:white}
+canvas{display:block}
+#hud{position:absolute;top:12px;left:12px;z-index:5;background:#10131add;padding:13px 16px;border:1px solid #ffffff25;border-radius:12px;min-width:190px}
+#hud h2{margin:0 0 9px;font-size:16px;letter-spacing:1px}
+.stat{font-size:13px;margin:6px 0}
+#help{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);background:#10131add;padding:10px 16px;border-radius:10px;font-size:12px;text-align:center;white-space:nowrap}
+#message{position:absolute;top:18%;left:50%;transform:translateX(-50%);background:#171c28ee;padding:14px 22px;border-radius:12px;display:none;text-align:center;z-index:10;max-width:90%;border:1px solid #ffffff30}
+#crosshair{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:20px;opacity:.7;pointer-events:none}
+#start{position:absolute;inset:0;background:#10131aee;display:flex;align-items:center;justify-content:center;z-index:20;text-align:center;padding:20px}
+#start button{background:#e8bd35;color:#171717;border:0;padding:14px 25px;border-radius:9px;font-size:16px;font-weight:bold;margin-top:15px}
+#start h1{font-size:clamp(25px,6vw,48px);margin-bottom:8px}
+#start p{color:#c6cbd4;line-height:1.6}
+#clock{font-size:12px;color:#e8bd35;margin-top:8px}
+</style>
+</head>
+<body>
+
+<div id="hud">
+<h2>🎤 POLISH RAP SIMULATOR</h2>
+<div class="stat">💵 Pieniądze: <b id="money">100</b> zł</div>
+<div class="stat">⚡ Energia: <b id="energy">100</b>%</div>
+<div class="stat">⭐ Fani: <b id="fans">0</b></div>
+<div id="clock">08:00</div>
+</div>
+
+<div id="crosshair">+</div>
+<div id="message"></div>
+
+<div id="help">
+WASD – ruch | SHIFT – sprint | MYSZ – kamera | E – interakcja | ESC – odblokuj mysz
+</div>
+
+<div id="start">
+<div>
+<h1>POLISH RAP SIMULATOR 3D</h1>
+<p>Twoje miasto. Twoja kariera. Twoje zasady.<br>
+Zacznij jako początkujący raper i zbuduj swoją pozycję.</p>
+<p><b>Wskazówka:</b> kliknij przycisk, aby rozpocząć grę.</p>
+<button id="play">ROZPOCZNIJ GRĘ</button>
+</div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+// =====================================
+// USTAWIENIA I PODSTAWOWE ZMIENNE
+// =====================================
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87a9c5);
+scene.fog = new THREE.Fog(0x87a9c5, 35, 115);
+
+const camera = new THREE.PerspectiveCamera(
+  70, window.innerWidth/window.innerHeight, 0.1, 180
+);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias:false,
+  powerPreference:"low-power"
+});
+renderer.setSize(window.innerWidth,window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.25));
+renderer.shadowMap.enabled=false;
+document.body.appendChild(renderer.domElement);
+
+const ambient = new THREE.HemisphereLight(0xc9dcff,0x59604d,2);
+scene.add(ambient);
+
+const sun = new THREE.DirectionalLight(0xffe2b2,2);
+sun.position.set(-25,40,20);
+scene.add(sun);
+
+const clock = new THREE.Clock();
+
+let money=100;
+let energy=100;
+let fans=0;
+let gameTime=8;
+let yaw=0;
+let pitch=0.18;
+let locked=false;
+let lastAction=0;
+
+const keys={};
+const obstacles=[];
+const npcs=[];
+const interactables=[];
+
+const moneyText=document.getElementById("money");
+const energyText=document.getElementById("energy");
+const fansText=document.getElementById("fans");
+const clockText=document.getElementById("clock");
+const message=document.getElementById("message");
+
+// =====================================
+// POMOCNICZE FUNKCJE
+// =====================================
+
+function box(x,y,z,w,h,d,color,materialOptions={}){
+  const mesh=new THREE.Mesh(
+    new THREE.BoxGeometry(w,h,d),
+    new THREE.MeshStandardMaterial({color,...materialOptions})
+  );
+  mesh.position.set(x,y,z);
+  scene.add(mesh);
+  return mesh;
+}
+
+function cylinder(x,y,z,r,h,color){
+  const mesh=new THREE.Mesh(
+    new THREE.CylinderGeometry(r,r,h,8),
+    new THREE.MeshStandardMaterial({color})
+  );
+  mesh.position.set(x,y,z);
+  scene.add(mesh);
+  return mesh;
+}
+
+function showMessage(text){
+  message.textContent=text;
+  message.style.display="block";
+  clearTimeout(showMessage.timer);
+  showMessage.timer=setTimeout(()=>message.style.display="none",2800);
+}
+
+function updateHUD(){
+  moneyText.textContent=money;
+  energyText.textContent=Math.round(energy);
+  fansText.textContent=fans;
+}
+
+// =====================================
+// MIASTO
+// =====================================
+
+// Trawa i podłoże
+box(0,-0.35,0,120,0.5,120,0x657d56);
+
+// Główne drogi
+box(0,-0.08,0,12,0.15,120,0x34383d);
+box(0,-0.07,0,120,0.15,12,0x34383d);
+
+// Linie na drogach
+for(let i=-52;i<=52;i+=9){
+  box(0,0.015,i,0.18,0.025,4,0xe6d99c);
+  box(i,0.02,0,4,0.025,0.18,0xe6d99c);
+}
+
+// Chodniki
+box(-8,-0.01,0,3,0.25,120,0xa6a49b);
+box(8,-0.01,0,3,0.25,120,0xa6a49b);
+box(0,-0.01,-8,120,0.25,3,0xa6a49b);
+box(0,-0.01,8,120,0.25,3,0xa6a49b);
+
+// Budynki i kolizje
+function building(x,z,w,d,h,color,name){
+  box(x,h/2,z,w,h,d,color);
+  box(x,h+0.12,z,w+0.3,0.25,d+0.3,0x383c42);
+
+  // Okna na przedniej ścianie
+  const rows=Math.max(1,Math.floor(h/3));
+  const cols=Math.max(1,Math.floor(w/2.5));
+
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      const wx=x-w/2+1+c*(w-1)/cols;
+      const wy=2+r*2.7;
+      if(wy<h-0.5){
+        box(wx,wy,z-d/2-0.015,0.75,1.1,0.04,0x8db5c9);
+      }
+    }
+  }
+
+  obstacles.push({x,z,w:w+0.5,d:d+0.5});
+}
+
+// Zabudowa miasta
+building(-20,-20,17,17,13,0x9d7760);
+building(20,-20,17,17,18,0x777e91);
+building(-20,20,17,17,10,0xb7a17b);
+building(20,20,17,17,15,0x8b8b83);
+
+building(-43,-5,13,19,12,0x9d887e);
+building(43,-5,13,19,16,0x777f8b);
+building(-43,38,13,15,14,0x8b7569);
+building(43,38,13,15,11,0x9b9b84);
+
+building(-20,-43,18,12,12,0x8e9b9c);
+building(20,-43,18,12,15,0x967c72);
+building(-20,43,18,12,13,0x9a8b7b);
+building(20,43,18,12,11,0x777f91);
+
+// Latarnie
+for(let x of [-10,10]){
+  for(let z of [-35,-15,15,35]){
+    cylinder(x,2.4,z,0.12,4.8,0x30343a);
+    box(x,4.8,z,0.8,0.18,0.8,0xf5df9b);
+  }
+}
+
+// Drzewa
+function tree(x,z){
+  cylinder(x,1,z,0.25,2,0x69472d);
+  const leaves=new THREE.Mesh(
+    new THREE.ConeGeometry(1.7,4,7),
+    new THREE.MeshStandardMaterial({color:0x426b3b})
+  );
+  leaves.position.set(x,3.8,z);
+  scene.add(leaves);
+}
+for(let x of [-34,-30,30,34]){
+  for(let z of [-34,-25,25,34]) tree(x,z);
+}
+
+// =====================================
+// MIEJSCA DO ODWIEDZANIA
+// =====================================
+
+function place(x,z,name,color,description,type){
+  const marker=box(x,0.12,z,3.2,0.22,3.2,color);
+  const sign=box(x,2.3,z-1.7,3.2,1.1,0x252a32);
+  const label=document.createElement("div");
+  label.textContent=name;
+  label.style.display="none";
+
+  // Widoczny znak 3D z nazwą miejsca
+  const canvas=document.createElement("canvas");
+  canvas.width=512;
+  canvas.height=128;
+  const ctx=canvas.getContext("2d");
+  ctx.fillStyle="#202530";
+  ctx.fillRect(0,0,512,128);
+  ctx.fillStyle="#ffffff";
+  ctx.font="bold 46px Arial";
+  ctx.textAlign="center";
+  ctx.fillText(name,256,80);
+
+  const texture=new THREE.CanvasTexture(canvas);
+  const signText=new THREE.Mesh(
+    new THREE.PlaneGeometry(3.1,0.78),
+    new THREE.MeshBasicMaterial({map:texture})
+  );
+  signText.position.set(x,2.3,z-1.12);
+  scene.add(signText);
+
+  interactables.push({x,z,name,description,type});
+}
+
+place(-20,-7,"STUDIO",0x9c5bba,
+  "Nagranie kawałka kosztuje 30 zł. Zyskujesz fanów.", "studio");
+
+place(20,-7,"SKLEP",0x4a9b70,
+  "Kup jedzenie za 10 zł i odzyskaj 35 punktów energii.", "shop");
+
+place(-20,7,"KLUB",0xc08b36,
+  "Wejście kosztuje 15 zł. Możesz zdobyć nowych fanów.", "club");
+
+place(20,7,"MIESZKANIE",0x4c79b4,
+  "Odpocznij i odzyskaj całą energię.", "home");
+
+// =====================================
+// POSTAĆ GRACZA
+// =====================================
+
+const player=new THREE.Group();
+scene.add(player);
+
+const skin=new THREE.MeshStandardMaterial({color:0xc58c67});
+const clothes=new THREE.MeshStandardMaterial({color:0x242a37});
+const pants=new THREE.MeshStandardMaterial({color:0x171b23});
+
+const body=new THREE.Mesh(
+  new THREE.CylinderGeometry(0.42,0.48,1.2,8),
+  clothes
+);
+body.position.y=1.25;
+player.add(body);
+
+const head=new THREE.Mesh(
+  new THREE.SphereGeometry(0.32,8,8),
+  skin
+);
+head.position.y=2.1;
+player.add(head);
+
+const legs=[];
+for(let side of [-1,1]){
+  const leg=new THREE.Mesh(
+    new THREE.BoxGeometry(0.3,0.85,0.35),
+    pants
+  );
+  leg.position.set(side*0.22,0.43,0);
+  player.add(leg);
+  legs.push(leg);
+}
+
+const cap=new THREE.Mesh(
+  new THREE.SphereGeometry(0.34,8,5,0,Math.PI*2,0,Math.PI/2),
+  new THREE.MeshStandardMaterial({color:0x171a20})
+);
+cap.position.y=2.36;
+player.add(cap);
+
+player.position.set(0,0,18);
+
+// =====================================
+// NPC – MIESZKAŃCY MIASTA
+// =====================================
+
+const npcNames=[
+  "Mati","Kuba","Oskar","Dawid","Szymon","Bartek","Kacper","Alan"
+];
+
+function createNPC(index){
+  const npc=new THREE.Group();
+  const colors=[0x476c91,0x8e5548,0x555b70,0x597c55,0x8a784d];
+  const shirt=new THREE.MeshStandardMaterial({
+    color:colors[index%colors.length]
+  });
+
+  const torso=new THREE.Mesh(
+    new THREE.CylinderGeometry(0.35,0.42,1.1,7),
+    shirt
+  );
+  torso.position.y=1.2;
+  npc.add(torso);
+
+  const face=new THREE.Mesh(
+    new THREE.SphereGeometry(0.28,7,7),
+    skin
+  );
+  face.position.y=2;
+  npc.add(face);
+
+  const startX=[-10,10,-10,10,-5,5,-12,12][index];
+  const startZ=[-15,-15,15,15,25,-25,30,-30][index];
+
+  npc.position.set(startX,0,startZ);
+  scene.add(npc);
+
+  npcs.push({
+    mesh:npc,
+    name:npcNames[index],
+    target:new THREE.Vector3(startX,0,startZ),
+    speed:1+Math.random()*0.5,
+    talk:"Siema! Co tam u ciebie?"
+  });
+}
+
+for(let i=0;i<8;i++) createNPC(i);
+
+function updateNPCs(delta){
+  for(const npc of npcs){
+    const p=npc.mesh.position;
+    const distance=p.distanceTo(npc.target);
+
+    if(distance<1){
+      npc.target.set(
+        THREE.MathUtils.randFloat(-30,30),
+        0,
+        THREE.MathUtils.randFloat(-35,35)
+      );
+    }else{
+      const direction=new THREE.Vector3(
+        npc.target.x-p.x,0,npc.target.z-p.z
+      ).normalize();
+
+      p.addScaledVector(direction,npc.speed*delta);
+      npc.mesh.rotation.y=Math.atan2(direction.x,direction.z);
+    }
+  }
+}
+
+// =====================================
+// KOLIZJE
+// =====================================
+
+function collides(x,z){
+  if(Math.abs(x)>55||Math.abs(z)>55) return true;
+
+  for(const o of obstacles){
+    if(
+      Math.abs(x-o.x)<o.w/2+0.55 &&
+      Math.abs(z-o.z)<o.d/2+0.55
+    ) return true;
+  }
+  return false;
+}
+
+// =====================================
+// STEROWANIE
+// =====================================
+
+window.addEventListener("keydown",e=>{
+  keys[e.code]=true;
+
+  if(e.code==="KeyE") interact();
+});
+
+window.addEventListener("keyup",e=>{
+  keys[e.code]=false;
+});
+
+renderer.domElement.addEventListener("click",()=>{
+  if(document.pointerLockElement!==renderer.domElement){
+    renderer.domElement.requestPointerLock();
+  }
+});
+
+document.addEventListener("pointerlockchange",()=>{
+  locked=document.pointerLockElement===renderer.domElement;
+});
+
+document.addEventListener("mousemove",e=>{
+  if(!locked) return;
+  yaw-=e.movementX*0.0025;
+  pitch-=e.movementY*0.002;
+  pitch=Math.max(-0.15,Math.min(0.8,pitch));
+});
+
+document.getElementById("play").addEventListener("click",()=>{
+  document.getElementById("start").style.display="none";
+  renderer.domElement.requestPointerLock();
+  showMessage("Witaj w mieście! Znajdź studio i rozpocznij karierę.");
+});
+
+// =====================================
+// INTERAKCJE
+// =====================================
+
+function interact(){
+  if(Date.now()-lastAction<800) return;
+
+  let closest=null;
+  let best=5;
+
+  for(const p of interactables){
+    const d=Math.hypot(
+      player.position.x-p.x,
+      player.position.z-p.z
+    );
+    if(d<best){best=d;closest=p;}
+  }
+
+  if(!closest){
+    let npc=null;
+    let npcDist=4;
+
+    for(const n of npcs){
+      const d=player.position.distanceTo(n.mesh.position);
+      if(d<npcDist){npc=n;npcDist=d;}
+    }
+
+    if(npc){
+      showMessage(npc.name+": "+npc.talk);
+      lastAction=Date.now();
+    }else{
+      showMessage("Nie ma tutaj nic do zrobienia.");
+    }
+    return;
+  }
+
+  lastAction=Date.now();
+
+  if(closest.type==="studio"){
+    if(money>=30){
+      money-=30;
+      fans+=25;
+      energy=Math.max(0,energy-12);
+      showMessage("🎤 Nagrałeś nowy kawałek! +25 fanów. -30 zł.");
+    }else{
+      showMessage("Nie masz wystarczająco pieniędzy. Potrzebujesz 30 zł.");
+    }
+  }
+
+  if(closest.type==="shop"){
+    if(money>=10){
+      money-=10;
+      energy=Math.min(100,energy+35);
+      showMessage("🥪 Kupiłeś jedzenie. +35 energii. -10 zł.");
+    }else{
+      showMessage("Nie stać cię na zakupy. Potrzebujesz 10 zł.");
+    }
+  }
+
+  if(closest.type==="club"){
+    if(money>=15){
+      money-=15;
+      fans+=12;
+      energy=Math.max(0,energy-8);
+      showMessage("🎉 Impreza udana! Poznałeś ludzi. +12 fanów.");
+    }else{
+      showMessage("Wejście kosztuje 15 zł.");
+    }
+  }
+
+  if(closest.type==="home"){
+    energy=100;
+    gameTime=(gameTime+8)%24;
+    showMessage("🏠 Odpocząłeś. Energia wróciła do 100%.");
+  }
+
+  updateHUD();
+}
+
+// =====================================
+// KAMERA I RUCH
+// =====================================
+
+const cameraOffset=new THREE.Vector3();
+
+function updatePlayer(delta){
+  let forward=0;
+  let sideways=0;
+
+  if(keys["KeyW"]) forward+=1;
+  if(keys["KeyS"]) forward-=1;
+  if(keys["KeyA"]) sideways-=1;
+  if(keys["KeyD"]) sideways+=1;
+
+  const moving=forward!==0||sideways!==0;
+  const sprint=keys["ShiftLeft"]||keys["ShiftRight"];
+  const speed=sprint?8:4.5;
+
+  if(moving&&energy>0){
+    const direction=new THREE.Vector3(
+      Math.sin(yaw)*forward+Math.cos(yaw)*sideways,
+      0,
+      Math.cos(yaw)*forward-Math.sin(yaw)*sideways
+    ).normalize();
+
+    const nx=player.position.x+direction.x*speed*delta;
+    const nz=player.position.z-direction.z*speed*delta;
+
+    if(!collides(nx,player.position.z)) player.position.x=nx;
+    if(!collides(player.position.x,nz)) player.position.z=nz;
+
+    player.rotation.y=Math.atan2(direction.x,-direction.z);
+
+    if(sprint){
+      energy=Math.max(0,energy-13*delta);
+    }else{
+      energy=Math.min(100,energy+3*delta);
+    }
+
+    legs[0].rotation.x=Math.sin(Date.now()*0.012)*0.55;
+    legs[1].rotation.x=-legs[0].rotation.x;
+  }else{
+    energy=Math.min(100,energy+5*delta);
+    legs[0].rotation.x=0;
+    legs[1].rotation.x=0;
+  }
+
+  const distance=7.5;
+  const horizontal=Math.cos(pitch)*distance;
+  cameraOffset.set(
+    Math.sin(yaw)*horizontal,
+    3+Math.sin(pitch)*distance,
+    Math.cos(yaw)*horizontal
+  );
+
+  const desiredCamera=player.position.clone().add(
+    new THREE.Vector3(
+      -cameraOffset.x,
+      cameraOffset.y,
+      -cameraOffset.z
+    )
+  );
+
+  camera.position.lerp(desiredCamera,0.12);
+  camera.lookAt(
+    player.position.x,
+    player.position.y+1.5,
+    player.position.z
+  );
+}
+
+// =====================================
+// CZAS I CYKL DNIA
+// =====================================
+
+function updateTime(delta){
+  gameTime+=delta*0.035;
+  if(gameTime>=24) gameTime-=24;
+
+  const hours=Math.floor(gameTime);
+  const minutes=Math.floor((gameTime-hours)*60);
+
+  clockText.textContent=
+    String(hours).padStart(2,"0")+":"+
+    String(minutes).padStart(2,"0");
+
+  const daylight=Math.max(
+    0.12,
+    Math.sin((gameTime-6)/12*Math.PI)
+  );
+
+  sun.intensity=0.25+daylight*1.8;
+  ambient.intensity=0.45+daylight*1.4;
+
+  const skyColor=new THREE.Color().setRGB(
+    0.035+daylight*0.48,
+    0.055+daylight*0.59,
+    0.11+daylight*0.67
+  );
+
+  scene.background.copy(skyColor);
+  scene.fog.color.copy(skyColor);
+}
+
+// =====================================
+// GŁÓWNA PĘTLA GRY
+// =====================================
+
+let hudTimer=0;
+
+function animate(){
+  requestAnimationFrame(animate);
+
+  const delta=Math.min(clock.getDelta(),0.05);
+
+  updatePlayer(delta);
+  updateNPCs(delta);
+  updateTime(delta);
+
+  hudTimer+=delta;
+  if(hudTimer>0.3){
+    updateHUD();
+    hudTimer=0;
+  }
+
+  renderer.render(scene,camera);
+}
+
+camera.position.set(0,5,28);
+animate();
+
+// =====================================
+// DOPASOWANIE DO OKNA
+// =====================================
+
+window.addEventListener("resize",()=>{
+  camera.aspect=window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth,window.innerHeight);
+});
+</script>
+</body>
+</html>
