@@ -34,7 +34,57 @@ select,input{width:100%;padding:10px;border-radius:8px;border:1px solid #ffffff2
 button{border:0;border-radius:9px;padding:12px 16px;background:#c59b54;color:#171717;font-weight:bold;cursor:pointer}
 button.secondary{background:#303a4b;color:white}
 .actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
-#toast{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);background:#151b25;padding:17px 24px;border-radius:12px;display:none;z-index:8;text-align:center;max-width:90vw}
+#gps{
+ position:absolute;
+ top:15px;
+ left:50%;
+ transform:translateX(-50%);
+ text-align:center;
+ min-width:190px;
+ padding:10px 20px;
+}
+#gpsArrow{
+ font-size:38px;
+ color:#f5c45b;
+ line-height:1.2;
+}
+#gpsDistance{color:#c6cbd3}
+#minimap{
+ position:absolute;
+ right:15px;
+ bottom:15px;
+ width:180px;
+ height:180px;
+ border:3px solid #d5ad61;
+ border-radius:50%;
+ background:#171d25;
+}
+#cityMap{
+ display:none;
+ position:absolute;
+ inset:0;
+ z-index:9;
+ background:#111722f5;
+ align-items:center;
+ justify-content:center;
+ flex-direction:column;
+ gap:12px;
+}
+#bigMap{
+ width:min(80vw,600px);
+ height:min(80vw,600px);
+ background:#303943;
+ border:2px solid #c59b54;
+ border-radius:12px;
+}
+.mapHeader{
+ width:min(90vw,600px);
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+}
+.mapLegend{font-size:12px;color:#ddd}
+ #toast{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);background:#151b25;padding:17px 24px;border-radius:12px;display:none;z-index:8;text-align:center;max-width:90vw}
 #phone{display:none;position:absolute;right:20px;bottom:20px;width:240px;background:#161c28;border:2px solid #657084;border-radius:20px;padding:18px;pointer-events:auto}
 #phone button{width:100%;margin-top:8px}
 @media(max-width:650px){.editorgrid{grid-template-columns:1fr}.preview{min-height:240px}.controls{grid-template-columns:1fr 1fr}#stats{width:165px;font-size:11px}#mission{top:155px;max-width:180px}}
@@ -62,6 +112,25 @@ button.secondary{background:#303a4b;color:white}
   P – telefon
  </div>
  <div id="crosshair"></div>
+ <div id="gps" class="panel">
+  <div>CEL MISJI</div>
+  <b id="gpsName">STUDIO NAGRAŃ</b>
+  <div id="gpsArrow">⬆</div>
+  <small id="gpsDistance">Obliczanie dystansu...</small>
+</div>
+
+<canvas id="minimap" width="180" height="180"></canvas>
+
+<div id="cityMap">
+  <div class="mapHeader">
+    <b>MAPA MIASTA</b>
+    <button onclick="closeCityMap()">ZAMKNIJ [M]</button>
+  </div>
+  <canvas id="bigMap" width="600" height="600"></canvas>
+  <div class="mapLegend">
+    🟡 Studio nagrań　🔵 Sklep　🟣 Klub　🟢 Mieszkanie
+  </div>
+</div>
  <div id="prompt"></div>
 </div>
 <div id="phone">
@@ -388,7 +457,25 @@ renderer.domElement.addEventListener("touchmove",e=>{
 },{passive:true});
 
 // Interakcje
-function nearestPlace(){
+function updateStudioGPS(){
+ const target=places.find(p=>p.type==="studio");
+ if(!target||!player)return;
+
+ const dx=target.x-player.position.x;
+ const dz=target.z-player.position.z;
+ const distance=Math.round(Math.hypot(dx,dz));
+
+ const gps=document.getElementById("gpsDistance");
+ const arrow=document.getElementById("gpsArrow");
+
+ if(gps)gps.textContent=distance+" m do studia";
+
+ if(arrow){
+  const direction=Math.atan2(dx,dz);
+  arrow.style.transform="rotate("+direction+"rad)";
+ }
+}
+ function nearestPlace(){
  let best=null,dist=999;
  for(const p of places){
   const d=Math.hypot(player.position.x-p.x,player.position.z-p.z);
@@ -425,6 +512,7 @@ function interact(){
 
 // Kamera i pętla
 function animate(){
+ updateStudioGPS();
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.04);
  if(playing&&!editing){
