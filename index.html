@@ -231,37 +231,81 @@ button.secondary{background:#303a4b;color:white}
    <p id="beatStatus">Nie utworzono jeszcze bitu.</p>
   </div>
 
-  <div id="studioVocal" class="studioPage">
-   <h3>TWÓJ TEKST</h3>
-   <textarea id="rapLyrics" maxlength="500"
-    placeholder="Wpisz tutaj swoją zwrotkę..."></textarea>
-   <label>POZIOM TRUDNOŚCI</label>
-   <select id="vocalDifficulty">
-    <option value="easy">Łatwy</option>
-    <option value="normal" selected>Normalny</option>
-    <option value="hard">Trudny</option>
-   </select>
-   <button onclick="startVocal()">ROZPOCZNIJ NAGRANIE</button>
-   <div id="vocalGame" style="display:none">
-    <h3 id="vocalTimer">15</h3>
-    <div id="rhythmLane">A　S　D　F</div>
-    <p>SPACE – przytrzymaj dla długiej nuty</p>
-    <p id="vocalScore">Wynik: 0</p>
-   </div>
-  </div>
 
-  <div id="studioMix" class="studioPage">
-   <h3>MIX TWOJEGO UTWORU</h3>
-   <label>Autotune</label>
-   <input id="autotune" type="range" min="0" max="100" value="50">
-   <label>Reverb</label>
-   <input id="reverb" type="range" min="0" max="100" value="30">
-   <label>Głośność</label>
-   <input id="volume" type="range" min="0" max="100" value="75">
-   <button onclick="finishSong()">ZAPISZ UTWÓR</button>
+
+<div id="studioVocal" class="studioPage">
+  <h3>🎤 VOCAL REC – RAP WRITER</h3>
+
+  <h3>1. TEMAT ZWROTKI</h3>
+  <select id="rapCategory">
+   <option value="street">Ulica i osiedle</option>
+   <option value="money">Pieniądze</option>
+   <option value="love">Miłość</option>
+   <option value="flex">Flex i luksus</option>
+   <option value="dark">Mroczny klimat</option>
+   <option value="beef">Beef i rywalizacja</option>
+   <option value="party">Imprezy i kluby</option>
+   <option value="sad">Smutek i problemy</option>
+   <option value="motivation">Motywacja</option>
+   <option value="warsaw">Warszawa</option>
+   <option value="poland">Polska</option>
+   <option value="success">Sukces i sława</option>
+   <option value="betrayal">Zdrada</option>
+   <option value="friendship">Przyjaźń i ekipa</option>
+   <option value="family">Rodzina</option>
+   <option value="travel">Podróże</option>
+   <option value="underground">Underground</option>
+   <option value="nostalgia">Melancholia i nostalgia</option>
+   <option value="trap">Agresywny trap</option>
+   <option value="drill">Drill</option>
+  </select>
+
+  <h3>2. STYL RAPOWANIA</h3>
+  <select id="rapStyle">
+   <option value="storytelling">Storytelling – opowiadanie historii</option>
+   <option value="punchline">Punchline – mocne puenty</option>
+   <option value="multisyllabic">Multisylaby – wielokrotne rymy</option>
+   <option value="melodic">Melodyjny rap</option>
+   <option value="aggressive">Agresywny rap</option>
+   <option value="freestyle">Freestyle</option>
+   <option value="technical">Techniczny rap</option>
+   <option value="oldschool">Oldschool</option>
+  </select>
+
+  <h3>3. DŁUGOŚĆ ZWROTKI</h3>
+  <select id="rapLength">
+   <option value="4">4 wersy</option>
+   <option value="8" selected>8 wersów</option>
+   <option value="16">16 wersów</option>
+  </select>
+
+  <h3>4. TWÓJ TEKST</h3>
+  <textarea id="rapLyrics" maxlength="2000"
+   placeholder="Tutaj pojawi się wygenerowana zwrotka. Możesz ją dowolnie edytować..."></textarea>
+
+  <button onclick="generateRapText()">🎲 GENERUJ ZWROTKĘ</button>
+  <button onclick="saveRapDraft()">💾 ZAPISZ TEKST</button>
+
+  <p id="rapWriterStatus">Wybierz temat i styl, aby stworzyć tekst.</p>
+
+  <h3>5. NAGRYWANIE</h3>
+  <label>POZIOM TRUDNOŚCI</label>
+  <select id="vocalDifficulty">
+   <option value="easy">Łatwy</option>
+   <option value="normal" selected>Normalny</option>
+   <option value="hard">Trudny</option>
+  </select>
+
+  <button onclick="startVocal()">🎤 ROZPOCZNIJ NAGRANIE</button>
+
+  <div id="vocalGame" style="display:none">
+   <h3 id="vocalTimer">15</h3>
+   <div id="rhythmLane">A　S　D　F</div>
+   <p>SPACE – przytrzymaj dla długiej nuty</p>
+   <p id="vocalScore">Wynik: 0</p>
   </div>
- </div>
 </div>
+
  <div id="toast"></div>
 <div id="overlay">
  <div id="editor">
@@ -697,6 +741,281 @@ function makeBeat(){
  showToast("Bit rozpoczęty! Kliknij ponownie, aby zmienić bit.");
 }
 
+
+const rapBarsLibrary = {
+ street: [
+  "Na osiedlu każdy zna ciężar swoich spraw",
+  "Między blokami budowałem własny świat",
+  "Nie dostałem mapy, sam wyznaczałem szlak",
+  "Każdy pusty chodnik przypominał mi start",
+  "Znam te klatki, znam ten beton i ten chłód",
+  "Z małych miejsc wyrasta czasem wielki głód"
+ ],
+ money: [
+  "Liczyłem drobne, zanim zacząłem liczyć zera",
+  "Nie chcę tylko hajsu, chcę mieć spokój na papierach",
+  "Każdy nowy kontrakt to kolejny rozdział",
+  "Wartość człowieka nie ma ceny na metkach",
+  "Z pustych kieszeni wyciągnąłem własny plan",
+  "Niech pracuje za mnie to, co zbudowałem sam"
+ ],
+ love: [
+  "Twoje imię nadal wraca w środku nocy",
+  "Niektóre spojrzenia zostają na lata",
+  "Mieliśmy cały świat, a zabrakło nam czasu",
+  "Nie każda bliskość oznacza, że ktoś zostanie",
+  "W starych wiadomościach wciąż szukam odpowiedzi",
+  "Czasem jedno słowo więcej niż tysiąc obietnic"
+ ],
+ flex: [
+  "Wchodzę bez zapowiedzi, robię własny ruch",
+  "Nowy styl na sobie, ale w głowie ten sam głód",
+  "Nie muszę nic udowadniać obcym ludziom",
+  "Mój zegar nie odmierza cudzych oczekiwań",
+  "Znam swoją wartość, nie pytam o uznanie",
+  "Nie kupuję stylu, sam nadaję mu znaczenie"
+ ],
+ dark: [
+  "W mojej głowie noc nie kończy się o świcie",
+  "Cisza mówi więcej, kiedy gasną światła",
+  "Nie każdy ciężar widać na ramionach",
+  "Pod spokojną twarzą chowam cały chaos",
+  "Czasem własny cień idzie krok przede mną",
+  "Szukam światła, choć przywykłem już do mroku"
+ ],
+ beef: [
+  "Dużo słów, lecz mało treści w twoich wersach",
+  "Nie muszę krzyczeć, żeby wygrać tę rozmowę",
+  "Jeśli masz argument, pokaż go na bicie",
+  "Nie każdy komentarz zasługuje na odpowiedź",
+  "Twoja pewność znika, kiedy wchodzi prawda",
+  "Ja robię swoje, ty wciąż patrzysz mi na ręce"
+ ],
+ party: [
+  "Miasto budzi się, gdy klub otwiera drzwi",
+  "Bas uderza mocniej niż poranny budzik",
+  "Jeszcze jeden numer, zanim skończy się noc",
+  "Światła tańczą razem z nami pośród sali",
+  "Nie pytaj o jutro, dzisiaj mamy swój moment",
+  "Całe miasto słyszy, jak pulsuje ten bit"
+ ],
+ sad: [
+  "Czasem nawet tłum nie chroni przed samotnością",
+  "Uśmiech na zdjęciach nie opowiada całej prawdy",
+  "Niektóre dni zostają we mnie zdecydowanie za długo",
+  "Próbuję iść przed siebie, choć pamięć ciągnie wstecz",
+  "Mam tysiąc myśli, ale żadnej dobrej odpowiedzi",
+  "Najtrudniej wygrać walkę, której nikt nie widzi"
+ ],
+ motivation: [
+  "Każdy wielki krok zaczynał się od zera",
+  "Nie zatrzyma mnie dzień, w którym braknie sił",
+  "Z porażek robię schody, nie kolejny mur",
+  "Własny cel jest wart więcej niż cudzy aplauz",
+  "Nie czekam na znak, sam otwieram drzwi",
+  "Jeśli upadnę, wrócę mocniejszy niż dziś"
+ ],
+ warsaw: [
+  "Warszawski beton pamięta każdy krok",
+  "Od centrum po obrzeża niesie się mój głos",
+  "Nocne światła miasta odbijają się w szybach",
+  "Na przystankach rodzą się historie bez końca",
+  "Miasto daje tempo, ja dokładam własny rytm",
+  "Każda dzielnica ma swój niepowtarzalny film"
+ ],
+ poland: [
+  "Od północy po południe znam ten sam wiatr",
+  "Na polskich ulicach każdy niesie własny świat",
+  "Znam smak zimnych poranków i gorących planów",
+  "Tu każdy ma historię, którą warto opowiedzieć",
+  "Małe miasta też potrafią robić wielki hałas",
+  "Nieważne skąd pochodzę, ważne dokąd zmierzam"
+ ],
+ success: [
+  "Dziś słyszę swój numer z głośników na mieście",
+  "Zanim przyszły światła, były długie noce",
+  "Nie zmienił mnie sukces, tylko pokazał drogę",
+  "Każdy nowy poziom wymaga nowych decyzji",
+  "Z marzeń zrobiłem plan, z planu codzienną pracę",
+  "Teraz widzę dalej niż na początku trasy"
+ ],
+ betrayal: [
+  "Nie każdy, kto jest blisko, stoi po twojej stronie",
+  "Fałszywe uśmiechy szybko tracą swoją wartość",
+  "Zaufanie pęka ciszej niż szkło",
+  "Nie pytam już dlaczego, znam odpowiedź z czynów",
+  "Niektóre lekcje przychodzą w ludzkiej postaci",
+  "Po zdradzie nawet cisza brzmi inaczej"
+ ],
+ friendship: [
+  "Moja ekipa zna mnie jeszcze sprzed tych świateł",
+  "Prawdziwi zostają, kiedy kończy się impreza",
+  "Nie liczę twarzy, tylko ludzi godnych zaufania",
+  "Wspólny cel potrafi połączyć różne drogi",
+  "Za plecami mam tych, którzy znają mój start",
+  "Nie trzeba wielkich słów, gdy liczą się czyny"
+ ],
+ family: [
+  "W domu nauczyłem się, co naprawdę ważne",
+  "Dla bliskich chcę zostawić coś więcej niż wspomnienia",
+  "Każdy telefon od mamy przypomina mi start",
+  "Nie zapominam ludzi, którzy byli obok",
+  "Rodzinny stół pamięta więcej niż niejeden album",
+  "To dla nich chcę kiedyś zwolnić tempo"
+ ],
+ travel: [
+  "Nowe miasto, nowa scena, ten sam głos",
+  "Walizka pełna planów, za oknem kolejny kraj",
+  "Każda trasa zostawia ślad na mapie",
+  "Nie znam jeszcze końca tej podróży",
+  "Obce ulice uczą patrzeć trochę szerzej",
+  "Z każdego miejsca przywożę nowy wers"
+ ],
+ underground: [
+  "Mały klub, wielki bas i prawdziwy kontakt",
+  "Zanim przyszły światła, był mikrofon i kurz",
+  "Nie potrzebuję trendów, żeby znaleźć własny ton",
+  "Podziemie zna mój głos, zanim poznał go mainstream",
+  "Tu liczy się treść, nie liczba obserwacji",
+  "Z piwnicznych prób wyrosły wielkie plany"
+ ],
+ nostalgia: [
+  "Stare kasety przypominają tamten czas",
+  "Niektóre miejsca wciąż wyglądają tak jak wtedy",
+  "W pamięci słyszę głosy sprzed wielu lat",
+  "Czas zabiera chwile, ale zostawia ich ślad",
+  "Chciałbym czasem wrócić, choćby tylko na moment",
+  "Dawne marzenia nadal siedzą gdzieś pod skórą"
+ ],
+ trap: [
+  "808 uderza, kiedy wchodzę na takt",
+  "Szybkie myśli, ciężki bas i własny szlak",
+  "Nie zwalniam tempa, kiedy rośnie cały hałas",
+  "Wchodzę w ten bit i podkręcam atmosferę",
+  "Każdy werbel wbija rytm prosto w klatkę",
+  "Niech ten bas opowie to, czego nie powiem"
+ ],
+ drill: [
+  "Zimny werbel, równy krok, precyzyjny ruch",
+  "Niski ton i krótkie zdania tną ten takt",
+  "Nie ma miejsca na przypadek w moim flow",
+  "Miasto daje echo, ja nadaję mu rytm",
+  "Każdy takt jest prosty, ale ciężki jak głaz",
+  "Wchodzę na podkład i zmieniam jego puls"
+ ]
+};
+
+const rapStyleLines = {
+ storytelling: [
+  "Pamiętam ten moment, gdy wszystko się zaczęło:",
+  "Opowiem wam historię, której nie zna nikt:",
+  "To był zwyczajny dzień, aż zmieniło się wszystko:"
+ ],
+ punchline: [
+  "Mówisz, że masz plan, lecz:",
+  "Chcesz być na szczycie, ale:",
+  "Wielkie słowa nie wystarczą, bo:"
+ ],
+ multisyllabic: [
+  "Składam wersy, łączę myśli, łapię rytm:",
+  "Rymy płyną przez sylaby, kiedy wchodzę w bit:",
+  "Każda fraza ma swój ciężar, każdy wers ma sens:"
+ ],
+ melodic: [
+  "Zanucę to spokojnie, niech popłynie głos:",
+  "Ten refren zostanie z nami jeszcze kilka nocy:",
+  "Niech melodia niesie słowa ponad miastem:"
+ ],
+ aggressive: [
+  "Podkręcam tempo, nie zamierzam zwalniać:",
+  "Wchodzę mocno, nie zostawiam pustych taktów:",
+  "Nie ma półśrodków, kiedy łapię mikrofon:"
+ ],
+ freestyle: [
+  "Bez przygotowania, łapię pierwszy wers:",
+  "Co przychodzi do głowy, zamieniam dzisiaj w tekst:",
+  "Jeden bit, jedna chwila, jeden spontaniczny ruch:"
+ ],
+ technical: [
+  "Dopracowany rytm i precyzja każdej frazy:",
+  "Wielowarstwowe wersy układam bez przypadku:",
+  "Kontroluję tempo, akcent, oddech oraz zapis:"
+ ],
+ oldschool: [
+  "Klasyczny werbel, prosty bit i szczery tekst:",
+  "Wracam do korzeni, gdzie liczył się każdy wers:",
+  "Mikrofon w dłoni, surowy rytm i własny styl:"
+ ]
+};
+
+function generateRapText(){
+ const category = document.getElementById("rapCategory").value;
+ const style = document.getElementById("rapStyle").value;
+ const length = Number(document.getElementById("rapLength").value);
+
+ const bars = rapBarsLibrary[category];
+ const intros = rapStyleLines[style];
+
+ if(!bars || !intros){
+  showToast("Nie znaleziono wybranego tematu lub stylu.");
+  return;
+ }
+
+ const shuffledBars = [...bars].sort(()=>Math.random()-0.5);
+ const shuffledIntros = [...intros].sort(()=>Math.random()-0.5);
+
+ const result = [];
+
+ for(let i=0;i<length;i++){
+  const bar = shuffledBars[i % shuffledBars.length];
+  const intro = shuffledIntros[i % shuffledIntros.length];
+
+  if(style === "punchline"){
+   result.push(i % 2 === 0 ? intro+" "+bar : bar);
+  }else if(style === "storytelling"){
+   result.push(i % 3 === 0 ? intro+" "+bar : bar);
+  }else{
+   result.push(i % 2 === 0 ? intro+" "+bar : bar);
+  }
+ }
+
+ document.getElementById("rapLyrics").value = result.join("\n");
+ document.getElementById("rapWriterStatus").textContent =
+  "Wygenerowano "+length+" wersów. Styl: "+style+". Możesz edytować tekst.";
+ showToast("Zwrotka została wygenerowana!");
+}
+
+function saveRapDraft(){
+ const lyrics = document.getElementById("rapLyrics").value.trim();
+
+ if(!lyrics){
+  showToast("Nie ma tekstu do zapisania!");
+  return;
+ }
+
+ let drafts = [];
+
+ try{
+  drafts = JSON.parse(localStorage.getItem("rapDrafts") || "[]");
+ }catch(e){
+  drafts = [];
+ }
+
+ drafts.push({
+  text: lyrics,
+  category: document.getElementById("rapCategory").value,
+  style: document.getElementById("rapStyle").value,
+  date: new Date().toLocaleString("pl-PL")
+ });
+
+ localStorage.setItem("rapDrafts",JSON.stringify(drafts));
+ document.getElementById("rapWriterStatus").textContent =
+  "Zapisano tekst. Liczba zapisanych zwrotek: "+drafts.length;
+ showToast("Tekst zapisany!");
+}
+
+window.generateRapText = generateRapText;
+window.saveRapDraft = saveRapDraft;
 
 function startVocal(){
  if(!beatReady){
