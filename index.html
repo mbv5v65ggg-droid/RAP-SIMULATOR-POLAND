@@ -1185,6 +1185,9 @@ function animate(){
  }
  renderer.render(scene,camera);
 }
+window.showToast=showToast;
+window.reward=(c,f)=>{cash+=c;fans+=f;updateHUD();save()};
+window.stan=()=>({pos:player.position,yaw});
 createPlayer();
 animate();
 syncInputs();
@@ -1194,6 +1197,120 @@ addEventListener("resize",()=>{
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
  renderer.setSize(innerWidth,innerHeight);
 });
+</script>
+<!-- POPRAWKI: wklej całość tuż przed </body> -->
+<style>
+#toast{z-index:30}
+#cityMap{pointer-events:auto}
+</style>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+// 1. Wyciągnij edytor i komunikaty z ukrytego studia (zanim ruszy gra)
+document.body.append($('toast'),$('overlay'));
+
+// 2. Skróty nie działają podczas pisania i przy otwartym studiu
+addEventListener('keydown',e=>{
+ if(e.target.matches('input,textarea,select')||$('studioApp').style.display==='flex') e.stopPropagation();
+},true);
+
+addEventListener('DOMContentLoaded',()=>{
+const say=t=>window.showToast?showToast(t):alert(t);
+let audio,beatTimer,timer,noteTimer,active=false,points=0,target='',hit=false,spaceAt=0;
+
+$('studioVocal').insertAdjacentHTML('afterend',`<div id="studioMix" class="studioPage"><h3>🎚 MIXING</h3>
+${[['autotune','AUTOTUNE',50],['reverb','POGŁOS',30],['volume','GŁOŚNOŚĆ',70]].map(([i,n,v])=>`<label>${n}: <span id="${i}V">${v}</span></label><input id="${i}" type="range" min="0" max="100" value="${v}" oninput="document.getElementById('${i}V').textContent=this.value">`).join('')}
+<button onclick="finishSong()">🚀 WYDAJ UTWÓR</button></div>`);
+
+document.querySelector('[onclick*="PRZYCISK"]')?.setAttribute('onclick','makeBeat()');
+document.querySelector('[onclick*="bank+"]')?.setAttribute('onclick',"showToast('Twoje konto bankowe: '+document.getElementById('bank').textContent)");
+$('bpm').oninput=()=>$('bpmValue').textContent=$('bpm').value;
+
+// Bit
+function tone(f,d,v,type){
+ const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;
+ o.type=type;o.frequency.value=f;
+ g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+ o.connect(g).connect(audio.destination);o.start();o.stop(t+d);
+}
+window.makeBeat=()=>{
+ clearInterval(beatTimer);
+ audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume();
+ const type=$('beatType').value,bpm=+$('bpm').value;
+ const kick={trap:'10010010',drill:'10000101',boom:'10001100',melodic:'10001010'}[type];
+ let s=0;
+ beatTimer=setInterval(()=>{
+  if(kick[s%8]==='1')tone(60,.2,.5,'sine');
+  if(s%8===4)tone(190,.09,.15,'square');
+  tone(type==='melodic'&&s%4===0?440:5000,.03,.03,'triangle');
+  s++;
+ },30000/bpm);
+ $('beatStatus').textContent='BIT ODTWARZANY: '+type.toUpperCase()+' | '+bpm+' BPM';
+};
+
+// Nagrywanie
+function stop(){active=false;clearInterval(timer);clearInterval(noteTimer);$('vocalGame').style.display='none'}
+window.closeStudio=()=>{stop();clearInterval(beatTimer);beatTimer=null;$('studioApp').style.display='none'};
+function note(){
+ target=['KeyA','KeyS','KeyD','KeyF','Space'][Math.random()*5|0];hit=false;spaceAt=0;
+ $('rhythmLane').textContent=target==='Space'?'SPACJA (przytrzymaj i puść)':target.slice(3);
+}
+function score(n){hit=true;points+=n;$('vocalScore').textContent='Wynik: '+points;$('rhythmLane').textContent='✔'}
+window.startVocal=()=>{
+ if(!beatTimer)return say('Najpierw utwórz bit!');
+ if(!$('rapLyrics').value.trim())return say('Najpierw wpisz tekst!');
+ stop();document.activeElement.blur();
+ active=true;points=0;let left=15;
+ $('vocalGame').style.display='block';$('vocalTimer').textContent=left;$('vocalScore').textContent='Wynik: 0';
+ note();
+ noteTimer=setInterval(note,{easy:1400,normal:1000,hard:750}[$('vocalDifficulty').value]);
+ timer=setInterval(()=>{
+  $('vocalTimer').textContent=--left;
+  if(left<=0){stop();studioTab('mix');say('Nagranie zakończone! Wynik: '+points+'. Zmiksuj i wydaj.')}
+ },1000);
+};
+addEventListener('keydown',e=>{
+ if(!active||e.repeat)return;
+ e.preventDefault();
+ if(e.code===target&&!hit){if(target==='Space')spaceAt=performance.now();else score(3)}
+},true);
+addEventListener('keyup',e=>{
+ if(active&&e.code==='Space'&&spaceAt&&!hit&&performance.now()-spaceAt>300)score(5);
+},true);
+
+window.finishSong=()=>{
+ if(points<1)return say('Najpierw nagraj wokal!');
+ const q=Math.min(100,Math.round(45+Math.min(25,points/2)+Math.min(10,$('rapLyrics').value.length/20)
+  +Math.max(0,10-Math.abs($('autotune').value-60)/5)+Math.max(0,5-Math.abs($('reverb').value-35)/10)
+  +Math.max(0,5-Math.abs($('volume').value-75)/10)));
+ const [r,msg]=q<60?[-20,'Mieszane opinie.']:q<75?[80,'Całkiem niezły numer!']:q<90?[200,'Mocny kawałek!']:[500,'VIRAL!'];
+ reward(100+r,Math.max(0,r*2));
+ points=0;closeStudio();say('Jakość utworu: '+q+'%. '+msg+' +'+(100+r)+' zł');
+};
+
+// Mapy i GPS
+const P=[[-24,-20,'#f0c04a'],[24,-20,'#4f8fe0'],[-24,20,'#a866d6'],[24,20,'#5cc46c']];
+function map(c,pos){
+ const x=c.getContext('2d'),w=c.width,m=v=>(v+70)/140*w;
+ x.fillStyle='#252d36';x.fillRect(0,0,w,w);
+ x.fillStyle='#555d68';x.fillRect(m(-6),0,m(6)-m(-6),w);x.fillRect(0,m(-6),w,m(6)-m(-6));
+ for(const [px,pz,col] of [...P,[pos.x,pos.z,'#fff']]){x.fillStyle=col;x.beginPath();x.arc(m(Math.max(-68,Math.min(68,px))),m(Math.max(-68,Math.min(68,pz))),w/30,0,7);x.fill()}
+}
+window.closeCityMap=()=>$('cityMap').style.display='none';
+addEventListener('keydown',e=>{
+ if(e.code==='KeyM'&&$('overlay').style.display==='none'&&!e.target.matches('input,textarea'))
+  $('cityMap').style.display=$('cityMap').style.display==='flex'?'none':'flex';
+});
+(function loop(){
+ requestAnimationFrame(loop);
+ if(!window.stan)return;
+ const {pos,yaw}=stan(),dx=-24-pos.x,dz=-20-pos.z,s=Math.sin(yaw),c=Math.cos(yaw);
+ $('gpsArrow').style.transform='rotate('+Math.atan2(dx*c-dz*s,-dx*s-dz*c)+'rad)';
+ map($('minimap'),pos);
+ if($('cityMap').style.display==='flex')map($('bigMap'),pos);
+})();
+});
+})();
 </script>
 </body>
 </html>
