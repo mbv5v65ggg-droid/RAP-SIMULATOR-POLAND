@@ -610,12 +610,7 @@ function studioTab(tab){
  document.querySelectorAll(".studioPage").forEach(p=>p.style.display="none");
  document.getElementById("studio"+tab.charAt(0).toUpperCase()+tab.slice(1)).style.display="block";
 }
-window.studioTab = studioTab;
-window.openStudio = openStudio;
-window.closeStudio = closeStudio;
-window.makeBeat = makeBeat;
-window.startVocal = startVocal;
-window.finishSong = finishSong;
+
 function openStudio(){
  document.getElementById("studioApp").style.display="flex";
 }
@@ -787,7 +782,12 @@ function finishSong(){
 
  showToast("Jakość utworu: "+quality+"%. "+reaction);
 }
-
+window.studioTab = studioTab;
+window.openStudio = openStudio;
+window.closeStudio = closeStudio;
+window.makeBeat = makeBeat;
+window.startVocal = startVocal;
+window.finishSong = finishSong;
  function nearestPlace(){
  let best=null,dist=999;
  for(const p of places){
