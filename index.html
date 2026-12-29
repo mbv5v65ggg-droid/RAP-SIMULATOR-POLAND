@@ -621,11 +621,82 @@ function closeStudio(){
  clearInterval(vocalInterval);
 }
 
+
+let beatAudio=null;
+let beatTimer=null;
+let beatStep=0;
+
 function makeBeat(){
+ if(beatTimer){
+  clearInterval(beatTimer);
+  beatTimer=null;
+ }
+
+ const bpm=Number(document.getElementById("bpm").value);
+ const type=document.getElementById("beatType").value;
+
+ const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+
+ if(!AudioContextClass){
+  showToast("Twoja przeglądarka nie obsługuje audio.");
+  return;
+ }
+
+ if(!beatAudio) beatAudio=new AudioContextClass();
+
+ beatAudio.resume();
+
+ function sound(freq,duration,volume,type){
+  const osc=beatAudio.createOscillator();
+  const gain=beatAudio.createGain();
+
+  osc.type=type;
+  osc.frequency.value=freq;
+  gain.gain.setValueAtTime(volume,beatAudio.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001,beatAudio.currentTime+duration);
+
+  osc.connect(gain);
+  gain.connect(beatAudio.destination);
+
+  osc.start();
+  osc.stop(beatAudio.currentTime+duration);
+ }
+
  beatReady=true;
+ beatStep=0;
+
+ const patterns={
+  trap:[1,0,1,0,1,0,1,0],
+  drill:[1,0,0,1,1,0,0,1],
+  boom:[1,0,1,0,1,0,1,0],
+  melodic:[1,0,0,1,1,0,1,0]
+ };
+
+ const pattern=patterns[type]||patterns.trap;
+ const interval=60000/bpm/2;
+
  document.getElementById("beatStatus").textContent=
- "Bit gotowy! Tempo: "+document.getElementById("bpm").value+" BPM.";
+ "BIT ODTWARZANY: "+type.toUpperCase()+" | "+bpm+" BPM";
+
+ beatTimer=setInterval(()=>{
+  if(pattern[beatStep%8]){
+   sound(65,0.16,0.5,"sine");
+  }
+
+  if(beatStep%4===2){
+   sound(180,0.08,0.15,"square");
+  }
+
+  if(beatStep%2===1){
+   sound(900,0.035,0.035,"triangle");
+  }
+
+  beatStep++;
+ },interval);
+
+ showToast("Bit rozpoczęty! Kliknij ponownie, aby zmienić bit.");
 }
+
 
 function startVocal(){
  if(!beatReady){
